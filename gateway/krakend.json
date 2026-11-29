@@ -4,6 +4,7 @@
   "name": "SuperMart API Gateway",
   "port": 8080,
   "timeout": "3000ms",
+  "cache_ttl": "300s",
   "extra_config": {
     "security/cors": {
       "allow_origins": [
@@ -87,18 +88,18 @@
       "backend": [
         {
           "url_pattern": "/orders/{order_id}",
-          "group": "order_detail",
+          "group": "order_info",
           "encoding": "json",
           "host": [
             "http://order-service:8080"
           ]
         },
         {
-          "url_pattern": "/products/{order_id}",
-          "group": "product_detail",
+          "url_pattern": "/shipments/by-order/{order_id}",
+          "group": "delivery_info",
           "encoding": "json",
           "host": [
-            "http://catalog-service:8080"
+            "http://logistics-service:8080"
           ]
         }
       ]

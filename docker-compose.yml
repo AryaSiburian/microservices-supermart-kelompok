@@ -15,6 +15,7 @@ services:
     depends_on:
       - catalog-service
       - order-service
+      - logistics-service
       - backend
     networks:
       - supermart-net
@@ -36,6 +37,16 @@ services:
     build:
       context: ./services/order
     container_name: supermart-order
+    restart: unless-stopped
+    expose:
+      - "8080"
+    networks:
+      - supermart-net
+
+  logistics-service:
+    build:
+      context: ./services/logistics
+    container_name: supermart-logistics
     restart: unless-stopped
     expose:
       - "8080"
