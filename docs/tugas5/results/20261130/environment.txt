@@ -1,0 +1,8 @@
+Host: tayama
+CPU: AMD Ryzen 7 7735HS; 16 logical CPUs
+Memory: 14 GiB reported by free -h
+Docker Engine: 29.10.1
+Compose: 5.8.0
+Base commit: e8135ddb7c2388023ceb9bf6f948a004bf50c739
+Branch: feat/gateway-payload-testing with local changes, see source-sha256.txt
+Other local stacks active; one local run, no statistical confidence interval.

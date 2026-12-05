@@ -1,97 +1,140 @@
+name: supermart-tugas5
 services:
-  # ==========================================
-  # 1. API GATEWAY (Pintu Masuk Publik)
-  # ==========================================
+  gateway-entry:
+    image: nginx:1.27-alpine
+    ports: ["127.0.0.1:8000:8080"]
+    volumes: ["./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      api-gateway: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/__health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
+
   api-gateway:
     image: devopsfaith/krakend:2.6.3
-    container_name: supermart-gateway
-    restart: unless-stopped
-    ports:
-      - "8000:8080"
-    volumes:
-      - ./gateway/krakend.json:/etc/krakend/krakend.json:ro
-      - ./gateway/symmetric-key.json:/etc/krakend/symmetric-key.json:ro
+    expose: ["8080"]
+    volumes: ["./gateway/krakend.json:/etc/krakend/krakend.json:ro"]
     depends_on:
-      - backend
-    networks:
-      - supermart-net
+      catalog-service: {condition: service_healthy}
+      order-service: {condition: service_healthy}
+      logistics-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/__health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
 
-  # ==========================================
-  # 2. INTERNAL BACKEND & DATABASE (Expose Only / Jaringan Privat)
-  # ==========================================
-  backend:
+  catalog-service:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: nusantara-backend
-    restart: unless-stopped
-    expose:
-      - "3000"
+      context: ./services
+      dockerfile: catalog/Dockerfile
+    environment: &mysql-client
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: nusantara_db
+      MYSQL_USER: nusantara_user
+      MYSQL_PASSWORD: nusantara_secret
+    expose: ["8080"]
+    depends_on:
+      mysql: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
+
+  order-service:
+    build:
+      context: ./services
+      dockerfile: order/Dockerfile
     environment:
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DATABASE: nusantara_db
       MYSQL_USER: nusantara_user
       MYSQL_PASSWORD: nusantara_secret
+    expose: ["8080"]
+    depends_on:
+      mysql: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
+
+  logistics-service:
+    build:
+      context: ./services
+      dockerfile: logistics/Dockerfile
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: nusantara_db
+      MYSQL_USER: nusantara_user
+      MYSQL_PASSWORD: nusantara_secret
+    expose: ["8080"]
+    depends_on:
+      mysql: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root_secret
+      MYSQL_DATABASE: nusantara_db
+      MYSQL_USER: nusantara_user
+      MYSQL_PASSWORD: nusantara_secret
+    expose: ["3306"]
+    volumes:
+      - ./db.sql:/docker-entrypoint-initdb.d/01-db.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./deployment/gateway/03-demo-fixture.sql:/docker-entrypoint-initdb.d/03-demo-fixture.sql:ro
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: [CMD, mysqladmin, ping, -h, "127.0.0.1", -u, root, -proot_secret]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    networks: [supermart-net]
+
+  # Monolit dan frontend tetap tersedia sebagai profil opsional.
+  backend:
+    profiles: [legacy]
+    build: ./backend
+    expose: ["3000"]
+    environment:
+      <<: *mysql-client
       APP_PORT: 3000
       APP_ENV: production
       JWT_SECRET: supermart-secret-key-for-nusantara-course-2026
       JWT_EXPIRY: 24h
       CORS_ORIGINS: "http://localhost:4200,http://127.0.0.1:4200,http://localhost:8000"
     depends_on:
-      mysql:
-        condition: service_healthy
-    networks:
-      - supermart-net
+      mysql: {condition: service_healthy}
+    networks: [supermart-net]
 
-  mysql:
-    image: mysql:8.0
-    container_name: nusantara-mysql
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: root_secret
-      MYSQL_DATABASE: nusantara_db
-      MYSQL_USER: nusantara_user
-      MYSQL_PASSWORD: nusantara_secret
-    # Port 3306 internal di jaringan privat Docker
-    expose:
-      - "3306"
-    volumes:
-      - ./db.sql:/docker-entrypoint-initdb.d/01-db.sql:ro
-      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
-      - mysql_data:/var/lib/mysql
-    command: --default-authentication-plugin=mysql_native_password
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_secret"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-    networks:
-      - supermart-net
-
-  # ==========================================
-  # 3. FRONTEND
-  # ==========================================
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: nusantara-frontend
-    restart: unless-stopped
-    ports:
-      - "4200:80"
-    depends_on:
-      - api-gateway
-    networks:
-      - supermart-net
+    profiles: [legacy]
+    build: ./frontend
+    expose: ["80"]
+    depends_on: [gateway-entry, backend]
+    networks: [supermart-net]
 
-# ==========================================
-# NETWORKS & VOLUMES
-# ==========================================
 networks:
   supermart-net:
     driver: bridge
-
 volumes:
   mysql_data:

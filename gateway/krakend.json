@@ -4,7 +4,7 @@
   "name": "SuperMart API Gateway",
   "port": 8080,
   "timeout": "3000ms",
-  "cache_ttl": "300s",
+  "cache_ttl": "0s",
   "extra_config": {
     "security/cors": {
       "allow_origins": [
@@ -26,7 +26,9 @@
         "Accept"
       ],
       "expose_headers": [
-        "Content-Length"
+        "Content-Length",
+        "Retry-After",
+        "X-Krakend-Completed"
       ],
       "max_age": "12h"
     }
@@ -95,11 +97,11 @@
       ],
       "extra_config": {
         "qos/ratelimit/router": {
-          "max_rate": 20,
           "client_max_rate": 5,
+          "client_capacity": 5,
           "every": "1m",
-          "capacity": 5,
-          "strategy": "ip"
+          "strategy": "header",
+          "key": "X-Gateway-Client-IP"
         }
       },
       "backend": [
@@ -185,39 +187,13 @@
           "method": "POST",
           "encoding": "json",
           "host": [
-            "http://backend:3000"
-          ]
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/v1/admin/products/{id}",
-      "method": "PUT",
-      "output_encoding": "json",
-      "input_headers": [
-        "Content-Type",
-        "X-User-ID",
-        "X-User-Role"
-      ],
-      "extra_config": {
-        "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/etc/krakend/symmetric-key.json",
-          "disable_jwk_security": true,
-          "roles_key": "role",
-          "roles": [
-            "admin",
-            "SUPER_ADMIN"
+            "http://order-service:8080"
           ],
-          "propagate_claims": [
-            [
-              "sub",
-              "X-User-ID"
-            ],
-            [
-              "role",
-              "X-User-Role"
-            ]
+          "allow": [
+            "id",
+            "order_number",
+            "status",
+            "total_net_amount"
           ]
         },
         "qos/ratelimit/router": {
@@ -235,7 +211,13 @@
           "method": "PUT",
           "encoding": "json",
           "host": [
-            "http://backend:3000"
+            "http://logistics-service:8080"
+          ],
+          "allow": [
+            "order_id",
+            "tracking_number",
+            "current_status",
+            "service_name"
           ]
         }
       ]
@@ -374,109 +356,8 @@
       },
       "backend": [
         {
-          "url_pattern": "/api/v1/orders/checkout",
-          "method": "POST",
-          "encoding": "json",
-          "host": [
-            "http://backend:3000"
-          ]
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/v1/orders/{id}",
-      "method": "GET",
-      "output_encoding": "json",
-      "input_headers": [
-        "Content-Type",
-        "X-User-ID",
-        "X-User-Role"
-      ],
-      "extra_config": {
-        "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/etc/krakend/symmetric-key.json",
-          "disable_jwk_security": true,
-          "propagate_claims": [
-            [
-              "sub",
-              "X-User-ID"
-            ],
-            [
-              "role",
-              "X-User-Role"
-            ]
-          ]
-        },
-        "qos/ratelimit/router": {
-          "max_rate": 50,
-          "client_max_rate": 10,
-          "every": "1m",
-          "capacity": 10,
-          "strategy": "header",
-          "key": "X-User-ID"
-        }
-      },
-      "backend": [
-        {
-          "url_pattern": "/api/v1/orders/{id}",
-          "method": "GET",
-          "encoding": "json",
-          "host": [
-            "http://backend:3000"
-          ]
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/v1/order-summary/{order_id}",
-      "method": "GET",
-      "output_encoding": "json",
-      "input_headers": [
-        "Content-Type",
-        "X-User-ID",
-        "X-User-Role"
-      ],
-      "extra_config": {
-        "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/etc/krakend/symmetric-key.json",
-          "disable_jwk_security": true,
-          "propagate_claims": [
-            [
-              "sub",
-              "X-User-ID"
-            ],
-            [
-              "role",
-              "X-User-Role"
-            ]
-          ]
-        },
-        "qos/ratelimit/router": {
-          "max_rate": 50,
-          "client_max_rate": 10,
-          "every": "1m",
-          "capacity": 10,
-          "strategy": "header",
-          "key": "X-User-ID"
-        }
-      },
-      "backend": [
-        {
-          "url_pattern": "/api/v1/orders/{order_id}",
-          "method": "GET",
-          "group": "order_info",
-          "encoding": "json",
-          "host": [
-            "http://backend:3000"
-          ]
-        },
-        {
-          "url_pattern": "/api/v1/logistics/order/{order_id}",
-          "method": "GET",
-          "group": "delivery_info",
-          "encoding": "json",
+          "url_pattern": "/api/v1/auth/login",
+          "encoding": "no-op",
           "host": [
             "http://backend:3000"
           ]
