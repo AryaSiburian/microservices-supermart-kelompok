@@ -1,0 +1,16 @@
+{
+  "keys": [
+    {
+      "kty": "oct",
+      "alg": "HS256",
+      "kid": "supermart-hs256",
+      "k": "c3VwZXJtYXJ0LXNlY3JldC1rZXktZm9yLW51c2FudGFyYS1jb3Vyc2UtMjAyNg"
+    },
+    {
+      "kty": "oct",
+      "alg": "HS256",
+      "kid": "",
+      "k": "c3VwZXJtYXJ0LXNlY3JldC1rZXktZm9yLW51c2FudGFyYS1jb3Vyc2UtMjAyNg"
+    }
+  ]
+}

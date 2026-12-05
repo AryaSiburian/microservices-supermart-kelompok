@@ -28,6 +28,7 @@ func GenerateToken(userID, email, role string, cfg *config.Config) (string, erro
 		Email:  email,
 		Role:   role,
 		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(duration)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Issuer:    "nusantara-supermart",
@@ -35,14 +36,24 @@ func GenerateToken(userID, email, role string, cfg *config.Config) (string, erro
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	token.Header["kid"] = "supermart-hs256"
 	return token.SignedString([]byte(cfg.JWTSecret))
 }
 
 func AuthRequired(cfg *config.Config) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		// Prioritaskan konteks identitas terverifikasi yang dipropagasi oleh API Gateway (KrakenD)
+		// di balik jaringan privat Docker melalui header X-User-ID dan X-User-Role.
+		if userID := strings.TrimSpace(c.Get("X-User-ID")); userID != "" {
+			c.Locals("userID", userID)
+			c.Locals("userRole", strings.TrimSpace(c.Get("X-User-Role")))
+			return c.Next()
+		}
+
+		// Fallback untuk permintaan internal/direct yang masih mengirim header Authorization Bearer.
 		authHeader := c.Get("Authorization")
 		if authHeader == "" {
-			return response.Error(c, fiber.StatusUnauthorized, "Missing Authorization header", nil)
+			return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
 		}
 
 		parts := strings.Split(authHeader, " ")
@@ -61,7 +72,15 @@ func AuthRequired(cfg *config.Config) fiber.Handler {
 			return response.Error(c, fiber.StatusUnauthorized, "Invalid or expired token", nil)
 		}
 
-		c.Locals("userID", claims.UserID)
+		userID := claims.UserID
+		if userID == "" {
+			userID = claims.Subject
+		}
+		if userID == "" {
+			return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
+		}
+
+		c.Locals("userID", userID)
 		c.Locals("userEmail", claims.Email)
 		c.Locals("userRole", claims.Role)
 
@@ -69,9 +88,15 @@ func AuthRequired(cfg *config.Config) fiber.Handler {
 	}
 }
 
-// OptionalAuth attaches user info if token is valid, but allows unauthenticated requests
+// OptionalAuth attaches user info if gateway identity headers or token are valid, but allows unauthenticated requests
 func OptionalAuth(cfg *config.Config) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		if userID := strings.TrimSpace(c.Get("X-User-ID")); userID != "" {
+			c.Locals("userID", userID)
+			c.Locals("userRole", strings.TrimSpace(c.Get("X-User-Role")))
+			return c.Next()
+		}
+
 		authHeader := c.Get("Authorization")
 		if authHeader == "" {
 			return c.Next()
@@ -84,7 +109,11 @@ func OptionalAuth(cfg *config.Config) fiber.Handler {
 				return []byte(cfg.JWTSecret), nil
 			})
 			if err == nil && token.Valid {
-				c.Locals("userID", claims.UserID)
+				userID := claims.UserID
+				if userID == "" {
+					userID = claims.Subject
+				}
+				c.Locals("userID", userID)
 				c.Locals("userEmail", claims.Email)
 				c.Locals("userRole", claims.Role)
 			}

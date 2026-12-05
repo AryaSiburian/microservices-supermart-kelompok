@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ==========================================
   # 1. API GATEWAY (Pintu Masuk Publik)
@@ -12,49 +10,14 @@ services:
       - "8000:8080"
     volumes:
       - ./gateway/krakend.json:/etc/krakend/krakend.json:ro
+      - ./gateway/symmetric-key.json:/etc/krakend/symmetric-key.json:ro
     depends_on:
-      - catalog-service
-      - order-service
-      - logistics-service
       - backend
     networks:
       - supermart-net
 
   # ==========================================
-  # 2. INTERNAL MICROSERVICES (Expose Only)
-  # ==========================================
-  catalog-service:
-    build:
-      context: ./services/catalog
-    container_name: supermart-catalog
-    restart: unless-stopped
-    expose:
-      - "8080"
-    networks:
-      - supermart-net
-
-  order-service:
-    build:
-      context: ./services/order
-    container_name: supermart-order
-    restart: unless-stopped
-    expose:
-      - "8080"
-    networks:
-      - supermart-net
-
-  logistics-service:
-    build:
-      context: ./services/logistics
-    container_name: supermart-logistics
-    restart: unless-stopped
-    expose:
-      - "8080"
-    networks:
-      - supermart-net
-
-  # ==========================================
-  # 3. NUSANTARA BACKEND & DATABASE
+  # 2. INTERNAL BACKEND & DATABASE (Expose Only / Jaringan Privat)
   # ==========================================
   backend:
     build:
@@ -90,7 +53,7 @@ services:
       MYSQL_DATABASE: nusantara_db
       MYSQL_USER: nusantara_user
       MYSQL_PASSWORD: nusantara_secret
-    # Port 3306 internal (opsional: ganti expose jika DB tidak perlu diakses langsung via DBeaver/Navicat host)
+    # Port 3306 internal di jaringan privat Docker
     expose:
       - "3306"
     volumes:
@@ -108,7 +71,7 @@ services:
       - supermart-net
 
   # ==========================================
-  # 4. FRONTEND
+  # 3. FRONTEND
   # ==========================================
   frontend:
     build:

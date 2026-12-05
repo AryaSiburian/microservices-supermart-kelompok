@@ -1,9 +1,15 @@
 package middleware
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/nusantara-supermart/backend/pkg/response"
 )
+
+func isAdminRole(role string) bool {
+	return strings.EqualFold(role, "SUPER_ADMIN") || strings.EqualFold(role, "admin")
+}
 
 func RolesRequired(allowedRoles ...string) fiber.Handler {
 	return func(c fiber.Ctx) error {
@@ -13,7 +19,7 @@ func RolesRequired(allowedRoles ...string) fiber.Handler {
 		}
 
 		for _, role := range allowedRoles {
-			if role == userRole || userRole == "SUPER_ADMIN" {
+			if strings.EqualFold(role, userRole) || isAdminRole(userRole) {
 				return c.Next()
 			}
 		}
@@ -22,7 +28,7 @@ func RolesRequired(allowedRoles ...string) fiber.Handler {
 	}
 }
 
-// StrictRolesRequired checks exact role match without bypassing for SUPER_ADMIN
+// StrictRolesRequired checks exact role match without bypassing for admin/SUPER_ADMIN
 func StrictRolesRequired(allowedRoles ...string) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		userRole, ok := c.Locals("userRole").(string)
@@ -31,7 +37,7 @@ func StrictRolesRequired(allowedRoles ...string) fiber.Handler {
 		}
 
 		for _, role := range allowedRoles {
-			if role == userRole {
+			if strings.EqualFold(role, userRole) {
 				return c.Next()
 			}
 		}
