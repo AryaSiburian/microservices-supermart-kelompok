@@ -3,6 +3,7 @@ package order
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -167,7 +168,7 @@ func (s *orderService) Checkout(customerID string, req CheckoutRequest) (*Order,
 
 func (s *orderService) GetOrders(customerID, userRole, statusID string) ([]Order, error) {
 	// If customer, only see own orders
-	if userRole == "CUSTOMER" {
+	if strings.EqualFold(userRole, "CUSTOMER") {
 		return s.repo.GetOrders(customerID, statusID)
 	}
 	// Staff/Admin sees all

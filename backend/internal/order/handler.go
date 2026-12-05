@@ -70,7 +70,7 @@ func (h *Handler) RemoveCartItem(c fiber.Ctx) error {
 func (h *Handler) Checkout(c fiber.Ctx) error {
 	userID, ok := c.Locals("userID").(string)
 	if !ok || userID == "" {
-		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+		return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
 	}
 
 	var req CheckoutRequest
