@@ -1,0 +1,47 @@
+[
+  {
+    "scenario": "aggregate",
+    "n": 20,
+    "statuses": [
+      200
+    ],
+    "mean_ms": 1.9430500000000004,
+    "mean_response_bytes": 237
+  },
+  {
+    "scenario": "direct_order",
+    "n": 20,
+    "statuses": [
+      200
+    ],
+    "mean_ms": 1.37665,
+    "mean_response_bytes": 268
+  },
+  {
+    "scenario": "gateway_order",
+    "n": 20,
+    "statuses": [
+      200
+    ],
+    "mean_ms": 2.00735,
+    "mean_response_bytes": 267
+  },
+  {
+    "scenario": "rejected",
+    "n": 20,
+    "statuses": [
+      429
+    ],
+    "mean_ms": 0.8612,
+    "mean_response_bytes": 0
+  },
+  {
+    "scenario": "sequential",
+    "n": 20,
+    "statuses": [
+      200
+    ],
+    "mean_ms": 2.4254999999999995,
+    "mean_response_bytes": 515
+  }
+]

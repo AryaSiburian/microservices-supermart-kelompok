@@ -1,5 +1,7 @@
 # 🏪 PT Nusantara SuperMart Indonesia — Monolith Seed Project
 
+> Implementasi Tugas 5 API Gateway dan cara menjalankan stack terbaru: [docs/tugas5/README.md](docs/tugas5/README.md). Compose default menjalankan gateway serta tiga provider baca dan MySQL; panduan monolit di bawah merupakan referensi proyek awal.
+
 > **Repositori Proyek Seed untuk Mata Kuliah / Pelatihan Arsitektur Microservices**  
 > Proyek *monolith* ritel dan rantai pasok (*supply chain*) *omnichannel* berskala enterprise siap pakai (full-stack: MySQL 8.0, Go Fiber v3, Angular 22). Dirancang khusus sebagai bahan ajar bagi mahasiswa untuk menganalisis batas-batas domain (*bounded contexts*) dan melakukan dekomposisi sistem menjadi arsitektur microservices.
 

@@ -4,7 +4,7 @@
   "name": "SuperMart API Gateway",
   "port": 8080,
   "timeout": "3000ms",
-  "cache_ttl": "300s",
+  "cache_ttl": "0s",
   "extra_config": {
     "security/cors": {
       "allow_origins": [
@@ -26,7 +26,9 @@
         "Accept"
       ],
       "expose_headers": [
-        "Content-Length"
+        "Content-Length",
+        "Retry-After",
+        "X-Krakend-Completed"
       ],
       "max_age": "12h"
     }
