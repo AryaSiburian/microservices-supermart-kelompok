@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"strings"
 
@@ -30,7 +31,10 @@ func LoadConfig() *Config {
 	mysqlDatabase := getEnv("MYSQL_DATABASE", "nusantara_db")
 	mysqlUser := getEnv("MYSQL_USER", "nusantara_user")
 	mysqlPassword := getEnv("MYSQL_PASSWORD", "nusantara_secret")
-	jwtSecret := getEnv("JWT_SECRET", "supermart-secret-key-for-nusantara-course-2026")
+	jwtSecret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
+	if jwtSecret == "" {
+		log.Println("WARNING: JWT_SECRET environment variable is not set; configure it via .env or container environment")
+	}
 	jwtExpiry := getEnv("JWT_EXPIRY", "24h")
 	corsRaw := getEnv("CORS_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200,http://localhost:3000")
 

@@ -19,6 +19,7 @@ type Service interface {
 	Checkout(customerID string, req CheckoutRequest) (*Order, error)
 	GetOrders(customerID, userRole, statusID string) ([]Order, error)
 	GetOrderByID(id string) (*Order, []OrderItem, *OrderShippingDetail, []OrderStatusHistory, []OrderNote, error)
+	GetOrderOwnerID(orderID string) (string, error)
 	UpdateStatus(orderID, statusCode, notes string) error
 	CancelOrder(orderID, reason, userID string) error
 	AddOrderNote(orderID, userID, content string) error
@@ -186,6 +187,14 @@ func (s *orderService) GetOrderByID(id string) (*Order, []OrderItem, *OrderShipp
 	notes, _ := s.repo.GetOrderNotes(id)
 
 	return order, items, shipping, histories, notes, nil
+}
+
+func (s *orderService) GetOrderOwnerID(orderID string) (string, error) {
+	order, err := s.repo.GetOrderByID(orderID)
+	if err != nil {
+		return "", err
+	}
+	return order.CustomerID, nil
 }
 
 func (s *orderService) UpdateStatus(orderID, statusCode, notes string) error {

@@ -1,7 +1,10 @@
 package logistics
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/nusantara-supermart/backend/pkg/middleware"
 	"github.com/nusantara-supermart/backend/pkg/response"
 )
 
@@ -60,7 +63,22 @@ func (h *Handler) GetShipmentByID(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetShipmentByOrderID(c fiber.Ctx) error {
+	userID, userRole := middleware.GetVerifiedIdentity(c)
+	if userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
+	}
+
 	orderID := c.Params("order_id")
+	if strings.EqualFold(userRole, "CUSTOMER") {
+		ownerID, err := h.service.GetOrderOwnerID(orderID)
+		if err != nil {
+			return response.Error(c, fiber.StatusNotFound, "Order not found", err.Error())
+		}
+		if ownerID != userID {
+			return response.Error(c, fiber.StatusForbidden, "Forbidden: you do not have access to this shipment", nil)
+		}
+	}
+
 	so, logs, pod, err := h.service.GetShipmentByOrderID(orderID)
 	if err != nil {
 		return response.Error(c, fiber.StatusNotFound, "Shipment not found for order", err.Error())
