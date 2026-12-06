@@ -11,9 +11,10 @@ import (
 )
 
 type JWTClaims struct {
-	UserID string `json:"user_id"`
-	Email  string `json:"email"`
-	Role   string `json:"role"`
+	UserID string   `json:"user_id"`
+	Email  string   `json:"email"`
+	Role   string   `json:"role"`
+	Roles  []string `json:"roles"`
 	jwt.RegisteredClaims
 }
 
@@ -27,6 +28,7 @@ func GenerateToken(userID, email, role string, cfg *config.Config) (string, erro
 		UserID: userID,
 		Email:  email,
 		Role:   role,
+		Roles:  []string{role},
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(duration)),
@@ -38,6 +40,20 @@ func GenerateToken(userID, email, role string, cfg *config.Config) (string, erro
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	token.Header["kid"] = "supermart-hs256"
 	return token.SignedString([]byte(cfg.JWTSecret))
+}
+
+// GetVerifiedIdentity extracts the gateway-propagated identity context (X-User-ID, X-User-Role)
+// from Fiber locals (or directly from internal gateway headers) without calling auth-service.
+func GetVerifiedIdentity(c fiber.Ctx) (string, string) {
+	userID, _ := c.Locals("userID").(string)
+	userRole, _ := c.Locals("userRole").(string)
+	if userID == "" {
+		userID = strings.TrimSpace(c.Get("X-User-ID"))
+	}
+	if userRole == "" {
+		userRole = strings.TrimSpace(c.Get("X-User-Role"))
+	}
+	return userID, userRole
 }
 
 func AuthRequired(cfg *config.Config) fiber.Handler {

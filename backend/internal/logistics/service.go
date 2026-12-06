@@ -10,6 +10,7 @@ import (
 
 type OrderService interface {
 	UpdateStatus(orderID, statusCode, notes string) error
+	GetOrderOwnerID(orderID string) (string, error)
 }
 
 type Service interface {
@@ -19,6 +20,7 @@ type Service interface {
 	GetShipments(status string) ([]ShippingOrder, error)
 	GetShipmentByID(id string) (*ShippingOrder, []ShippingTrackingLog, *ProofOfDelivery, error)
 	GetShipmentByOrderID(orderID string) (*ShippingOrder, []ShippingTrackingLog, *ProofOfDelivery, error)
+	GetOrderOwnerID(orderID string) (string, error)
 	CreateShipment(req CreateShippingOrderRequest) (*ShippingOrder, error)
 	UpdateStatus(id string, req UpdateShippingStatusRequest) error
 	SubmitPOD(shippingOrderID string, req SubmitPODRequest) error
@@ -62,6 +64,13 @@ func (s *logisticsService) GetShipmentByID(id string) (*ShippingOrder, []Shippin
 	return so, logs, pod, nil
 }
 
+func (s *logisticsService) GetOrderOwnerID(orderID string) (string, error) {
+	if s.orderSvc == nil {
+		return "", errors.New("order service unavailable")
+	}
+	return s.orderSvc.GetOrderOwnerID(orderID)
+}
+
 func (s *logisticsService) GetShipmentByOrderID(orderID string) (*ShippingOrder, []ShippingTrackingLog, *ProofOfDelivery, error) {
 	so, err := s.repo.GetShippingOrderByOrderID(orderID)
 	if err != nil {
@@ -70,6 +79,13 @@ func (s *logisticsService) GetShipmentByOrderID(orderID string) (*ShippingOrder,
 	logs, _ := s.repo.GetTrackingLogs(so.ID)
 	pod, _ := s.repo.GetPOD(so.ID)
 	return so, logs, pod, nil
+}
+
+func (s *logisticsService) GetOrderOwnerID(orderID string) (string, error) {
+	if s.orderSvc == nil {
+		return "", errors.New("order service unavailable")
+	}
+	return s.orderSvc.GetOrderOwnerID(orderID)
 }
 
 func (s *logisticsService) CreateShipment(req CreateShippingOrderRequest) (*ShippingOrder, error) {

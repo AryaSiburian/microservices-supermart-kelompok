@@ -14,21 +14,8 @@ import (
 	"github.com/nusantara-supermart/backend/pkg/config"
 )
 
-func testConfig() *config.Config {
-	return &config.Config{
-		JWTSecret: "supermart-secret-key-for-nusantara-course-2026",
-		JWTExpiry: "1h",
-	}
-}
-
-func TestGenerateTokenIncludesSubAndMatchesSymmetricJWK(t *testing.T) {
-	cfg := testConfig()
-	tokenStr, err := GenerateToken("u-admin-1", "admin@nusantara.co.id", "SUPER_ADMIN", cfg)
-	if err != nil {
-		t.Fatalf("GenerateToken failed: %v", err)
-	}
-
-	// Verify against gateway/symmetric-key.json key material
+func loadSymmetricJWKSecret(t *testing.T) []byte {
+	t.Helper()
 	jwkPath := filepath.Join("..", "..", "..", "gateway", "symmetric-key.json")
 	raw, err := os.ReadFile(jwkPath)
 	if err != nil {
@@ -48,6 +35,29 @@ func TestGenerateTokenIncludesSubAndMatchesSymmetricJWK(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed base64url decoding JWK k: %v", err)
 	}
+	return secretBytes
+}
+
+func testConfig(t *testing.T) *config.Config {
+	t.Helper()
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		secret = string(loadSymmetricJWKSecret(t))
+	}
+	return &config.Config{
+		JWTSecret: secret,
+		JWTExpiry: "1h",
+	}
+}
+
+func TestGenerateTokenIncludesSubRolesAndMatchesSymmetricJWK(t *testing.T) {
+	cfg := testConfig(t)
+	secretBytes := loadSymmetricJWKSecret(t)
+
+	tokenStr, err := GenerateToken("u0000001-0000-0000-0000-000000000001", "admin@nusantara.co.id", "SUPER_ADMIN", cfg)
+	if err != nil {
+		t.Fatalf("GenerateToken failed: %v", err)
+	}
 
 	claims := &JWTClaims{}
 	parsed, err := jwt.ParseWithClaims(tokenStr, claims, func(tok *jwt.Token) (interface{}, error) {
@@ -59,32 +69,40 @@ func TestGenerateTokenIncludesSubAndMatchesSymmetricJWK(t *testing.T) {
 	if parsed.Header["kid"] != "supermart-hs256" {
 		t.Errorf("expected kid=supermart-hs256, got %v", parsed.Header["kid"])
 	}
-	if claims.Subject != "u-admin-1" {
-		t.Errorf("expected sub=u-admin-1, got %q", claims.Subject)
+	if claims.Subject != "u0000001-0000-0000-0000-000000000001" {
+		t.Errorf("expected sub=u0000001-0000-0000-0000-000000000001, got %q", claims.Subject)
 	}
-	if claims.UserID != "u-admin-1" {
-		t.Errorf("expected user_id=u-admin-1, got %q", claims.UserID)
+	if claims.UserID != "u0000001-0000-0000-0000-000000000001" {
+		t.Errorf("expected user_id=u0000001-0000-0000-0000-000000000001, got %q", claims.UserID)
 	}
 	if claims.Role != "SUPER_ADMIN" {
 		t.Errorf("expected role=SUPER_ADMIN, got %q", claims.Role)
 	}
+	if len(claims.Roles) != 1 || claims.Roles[0] != "SUPER_ADMIN" {
+		t.Errorf("expected roles=[SUPER_ADMIN] for KrakenD roles_key validation, got %v", claims.Roles)
+	}
+	if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+		t.Errorf("expected iat and exp claims to be populated")
+	}
 }
 
 func TestAuthRequiredGatewayHeadersAndRBAC(t *testing.T) {
-	cfg := testConfig()
+	cfg := testConfig(t)
 	app := fiber.New()
 
 	app.Post("/admin/products", AuthRequired(cfg), RolesRequired("SUPER_ADMIN"), func(c fiber.Ctx) error {
+		userID, userRole := GetVerifiedIdentity(c)
 		return c.JSON(fiber.Map{
-			"user_id": c.Locals("userID"),
-			"role":    c.Locals("userRole"),
+			"user_id": userID,
+			"role":    userRole,
 		})
 	})
 
 	app.Post("/orders", AuthRequired(cfg), StrictRolesRequired("CUSTOMER"), func(c fiber.Ctx) error {
+		userID, userRole := GetVerifiedIdentity(c)
 		return c.JSON(fiber.Map{
-			"user_id": c.Locals("userID"),
-			"role":    c.Locals("userRole"),
+			"user_id": userID,
+			"role":    userRole,
 		})
 	})
 

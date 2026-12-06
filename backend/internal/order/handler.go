@@ -1,7 +1,10 @@
 package order
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/nusantara-supermart/backend/pkg/middleware"
 	"github.com/nusantara-supermart/backend/pkg/response"
 )
 
@@ -68,8 +71,8 @@ func (h *Handler) RemoveCartItem(c fiber.Ctx) error {
 }
 
 func (h *Handler) Checkout(c fiber.Ctx) error {
-	userID, ok := c.Locals("userID").(string)
-	if !ok || userID == "" {
+	userID, _ := middleware.GetVerifiedIdentity(c)
+	if userID == "" {
 		return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
 	}
 
@@ -87,8 +90,10 @@ func (h *Handler) Checkout(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetOrders(c fiber.Ctx) error {
-	userID, _ := c.Locals("userID").(string)
-	userRole, _ := c.Locals("userRole").(string)
+	userID, userRole := middleware.GetVerifiedIdentity(c)
+	if userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
+	}
 	statusID := c.Query("status_id")
 
 	orders, err := h.service.GetOrders(userID, userRole, statusID)
@@ -100,10 +105,20 @@ func (h *Handler) GetOrders(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetOrderByID(c fiber.Ctx) error {
+	userID, userRole := middleware.GetVerifiedIdentity(c)
+	if userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
+	}
+
 	id := c.Params("id")
 	order, items, shipping, histories, notes, err := h.service.GetOrderByID(id)
 	if err != nil {
 		return response.Error(c, fiber.StatusNotFound, "Order not found", err.Error())
+	}
+
+	// Anti-BOLA: pelanggan hanya boleh mengakses detail pesanan miliknya sendiri
+	if strings.EqualFold(userRole, "CUSTOMER") && order.CustomerID != userID {
+		return response.Error(c, fiber.StatusForbidden, "Forbidden: you do not have access to this order", nil)
 	}
 
 	return response.Success(c, fiber.StatusOK, "Order details retrieved", fiber.Map{
@@ -130,11 +145,21 @@ func (h *Handler) UpdateOrderStatus(c fiber.Ctx) error {
 }
 
 func (h *Handler) CancelOrder(c fiber.Ctx) error {
-	userID, ok := c.Locals("userID").(string)
-	if !ok || userID == "" {
-		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+	userID, userRole := middleware.GetVerifiedIdentity(c)
+	if userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "missing verified identity context", nil)
 	}
 	id := c.Params("id")
+
+	if strings.EqualFold(userRole, "CUSTOMER") {
+		ownerID, err := h.service.GetOrderOwnerID(id)
+		if err != nil {
+			return response.Error(c, fiber.StatusNotFound, "Order not found", err.Error())
+		}
+		if ownerID != userID {
+			return response.Error(c, fiber.StatusForbidden, "Forbidden: you cannot cancel another customer's order", nil)
+		}
+	}
 
 	var req CancelOrderRequest
 	if err := c.Bind().Body(&req); err != nil {
