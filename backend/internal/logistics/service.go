@@ -81,13 +81,6 @@ func (s *logisticsService) GetShipmentByOrderID(orderID string) (*ShippingOrder,
 	return so, logs, pod, nil
 }
 
-func (s *logisticsService) GetOrderOwnerID(orderID string) (string, error) {
-	if s.orderSvc == nil {
-		return "", errors.New("order service unavailable")
-	}
-	return s.orderSvc.GetOrderOwnerID(orderID)
-}
-
 func (s *logisticsService) CreateShipment(req CreateShippingOrderRequest) (*ShippingOrder, error) {
 	trackingNum := fmt.Sprintf("TRK-%s-%04d", time.Now().Format("20060102"), time.Now().Unix()%10000)
 	weight := req.WeightKG

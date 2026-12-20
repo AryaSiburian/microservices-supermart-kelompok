@@ -1,0 +1,23 @@
+# Konfigurasi non-rahasia. Nilai diambil dari docker-compose.yml dan .env.example,
+# hanya host yang diganti dari nama container Compose ke nama DNS Service kluster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supermart-config
+  namespace: supermart-k8s
+  labels:
+    app.kubernetes.io/part-of: supermart
+data:
+  # Basis data bersama (nusantara_db) yang dipakai backend, catalog, order, logistics
+  MYSQL_HOST: "mysql-svc.supermart-k8s.svc.cluster.local"
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: "nusantara_db"
+  # Monolit backend (penerbit token JWT /api/v1/auth/login)
+  APP_ENV: "production"
+  APP_PORT: "3000"
+  JWT_EXPIRY: "24h"
+  CORS_ORIGINS: "http://supermart.local,http://localhost:4200,http://127.0.0.1:4200"
+  # Alamat broker & gRPC internal (CoreDNS kluster)
+  RABBITMQ_HOST: "rabbitmq-svc.supermart-k8s.svc.cluster.local"
+  RABBITMQ_PORT: "5672"
+  INVENTORY_GRPC_TARGET: "inventory-grpc-svc.supermart-k8s.svc.cluster.local:50051"

@@ -1,0 +1,74 @@
+# Satu PVC per basis data dan satu untuk RabbitMQ. storageClassName dikosongkan
+# agar memakai StorageClass default kluster lokal (minikube: "standard",
+# kind/k3d: "standard"/"local-path"), yang melakukan provisioning dinamis.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-db-pvc
+  namespace: supermart-k8s
+  labels: {app: mysql, app.kubernetes.io/part-of: supermart}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-pvc
+  namespace: supermart-k8s
+  labels: {app: rabbitmq, app.kubernetes.io/part-of: supermart}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: identity-db-pvc
+  namespace: supermart-k8s
+  labels: {app: identity-db, app.kubernetes.io/part-of: supermart}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalog-db-pvc
+  namespace: supermart-k8s
+  labels: {app: catalog-db, app.kubernetes.io/part-of: supermart}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: order-db-pvc
+  namespace: supermart-k8s
+  labels: {app: order-db, app.kubernetes.io/part-of: supermart}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inventory-db-pvc
+  namespace: supermart-k8s
+  labels: {app: inventory-db, app.kubernetes.io/part-of: supermart}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

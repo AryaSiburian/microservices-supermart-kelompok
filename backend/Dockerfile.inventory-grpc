@@ -1,0 +1,16 @@
+FROM golang:1.26-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-w -s" -o /inventory-server ./cmd/inventory-server \
+ && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-w -s" -o /grpc-probe ./cmd/grpc-probe
+
+FROM alpine:3.20
+RUN apk --no-cache add ca-certificates tzdata \
+ && addgroup -S app && adduser -S -G app app
+COPY --from=builder /inventory-server /usr/local/bin/inventory-server
+COPY --from=builder /grpc-probe /usr/local/bin/grpc-probe
+USER app
+EXPOSE 50051 8081
+ENTRYPOINT ["/usr/local/bin/inventory-server"]

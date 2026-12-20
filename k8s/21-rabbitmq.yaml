@@ -1,0 +1,75 @@
+# Broker RabbitMQ (AMQP 0-9-1) dengan data persisten di rabbitmq-pvc.
+# RABBITMQ_NODENAME dikunci ke rabbit@localhost: nama node RabbitMQ menjadi
+# bagian path data (mnesia). Tanpa ini, nama Pod baru setelah self-healing
+# membuat node baru dan antrean durable lama tidak terbaca.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: supermart-k8s
+  labels: {app: rabbitmq, tier: broker, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq, tier: broker}
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          env:
+            - name: RABBITMQ_NODENAME
+              value: "rabbit@localhost"
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: RABBITMQ_DEFAULT_USER}}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: RABBITMQ_DEFAULT_PASS}}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rabbitmq-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-svc
+  namespace: supermart-k8s
+  labels: {app: rabbitmq, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: rabbitmq}
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+    - name: management
+      port: 15672
+      targetPort: management

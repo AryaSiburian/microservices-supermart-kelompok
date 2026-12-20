@@ -1,0 +1,84 @@
+# MySQL bersama (nusantara_db) — padanan service "mysql" di docker-compose.yml.
+# Deployment 1 replika + strategy Recreate karena PVC ReadWriteOnce hanya boleh
+# dipasang oleh satu Pod; Pod lama harus berhenti sebelum Pod baru memakai volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: supermart-k8s
+  labels: {app: mysql, tier: database, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: mysql}
+  template:
+    metadata:
+      labels: {app: mysql, tier: database}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          imagePullPolicy: IfNotPresent
+          args: ["--default-authentication-plugin=mysql_native_password"]
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom: {configMapKeyRef: {name: supermart-config, key: MYSQL_DATABASE}}
+            - name: MYSQL_USER
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_USER}}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_PASSWORD}}
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_ROOT_PASSWORD}}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+              subPath: mysql            # hindari folder lost+found pada volume ext4
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          # Inisialisasi pertama (db.sql + seed.sql) bisa lama; startupProbe menahan
+          # liveness agar Pod tidak dibunuh sebelum skrip init selesai.
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysql -h 127.0.0.1 -u\"$MYSQL_USER\" -p\"$MYSQL_PASSWORD\" -e 'SELECT 1' \"$MYSQL_DATABASE\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1Gi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: mysql-db-pvc
+        - name: initdb
+          configMap:
+            name: mysql-initdb      # dibuat oleh scripts/generate-config.sh (04-mysql-initdb.yaml)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-svc
+  namespace: supermart-k8s
+  labels: {app: mysql, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: mysql}
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

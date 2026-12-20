@@ -1,0 +1,12 @@
+# Dijalankan: 2026-12-20T15:35:56+08:00 | host: Linux 6.6.87.2-microsoft-standard-WSL2 | kubectl v1.38.0
+$ python3 k8s/scripts/static-check.py
+Berkas diperiksa : 16
+Objek ditemukan  : 37
+  ConfigMap               4  krakend-config, mysql-initdb, order-db-initdb, supermart-config
+  Deployment             11  api-gateway, backend, catalog-db, catalog-service, identity-db, inventory-db, logistics-service, mysql, order-db, order-service, rabbitmq
+  Ingress                 1  supermart-ingress
+  Namespace               1  supermart-k8s
+  PersistentVolumeClaim   6  catalog-db-pvc, identity-db-pvc, inventory-db-pvc, mysql-db-pvc, order-db-pvc, rabbitmq-pvc
+  Secret                  3  gateway-jwk, isolated-db-secret, supermart-secret
+  Service                11  backend, catalog-db-svc, catalog-svc, gateway-svc, identity-db-svc, inventory-db-svc, logistics-svc, mysql-svc, order-db-svc, order-svc, rabbitmq-svc
+HASIL: LULUS

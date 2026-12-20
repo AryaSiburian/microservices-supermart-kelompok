@@ -1,0 +1,72 @@
+# API Gateway KrakenD 2.6.3 — padanan service "api-gateway" di docker-compose.yml.
+# krakend.json (ConfigMap) dan symmetric-key.json (Secret, kunci HS256 untuk
+# validasi JWT) digabung lewat projected volume ke /etc/krakend, sama seperti
+# bind-mount di Compose, sehingga isi krakend.json tidak perlu diubah.
+#
+# replicas: 1 disengaja. qos/ratelimit/router KrakenD menyimpan token bucket di
+# memori tiap instance; dengan 2 replika kuota efektif menjadi 2x dan uji 429
+# tidak deterministik. Self-healing didemokan pada backend/catalog (2 replika).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: supermart-k8s
+  labels: {app: api-gateway, tier: edge, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: api-gateway}
+  template:
+    metadata:
+      labels: {app: api-gateway, tier: edge}
+    spec:
+      containers:
+        - name: krakend
+          image: devopsfaith/krakend:2.6.3
+          imagePullPolicy: IfNotPresent
+          args: ["run", "-c", "/etc/krakend/krakend.json"]
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: krakend
+              mountPath: /etc/krakend
+              readOnly: true
+          readinessProbe:
+            httpGet: {path: /__health, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /__health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: krakend
+          projected:
+            sources:
+              - configMap:
+                  name: krakend-config
+                  items: [{key: krakend.json, path: krakend.json}]
+              - secret:
+                  name: gateway-jwk
+                  items: [{key: symmetric-key.json, path: symmetric-key.json}]
+---
+# gateway-svc: satu-satunya backend Ingress. Tetap ClusterIP (tanpa NodePort/LB).
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-svc
+  namespace: supermart-k8s
+  labels: {app: api-gateway, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: api-gateway}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

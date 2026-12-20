@@ -1,0 +1,26 @@
+# Ingress L7 menggantikan container "gateway-entry" (nginx:1.27-alpine) di Compose.
+# Hanya prefix /api/v1 yang diteruskan, dan hanya ke gateway-svc. Layanan lain
+# (backend, catalog, order, logistics, DB, RabbitMQ) tidak punya rute publik.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: supermart-ingress
+  namespace: supermart-k8s
+  labels: {app.kubernetes.io/part-of: supermart}
+  annotations:
+    # Batas waktu dibuat sedikit di atas timeout endpoint KrakenD (3000 ms)
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "10"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: supermart.local
+      http:
+        paths:
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-svc
+                port:
+                  number: 80

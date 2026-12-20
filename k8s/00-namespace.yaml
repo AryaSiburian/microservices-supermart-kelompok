@@ -1,0 +1,7 @@
+# Namespace khusus Tugas 7 (Pertemuan 13). Seluruh objek SuperMart berada di sini.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: supermart-k8s
+  labels:
+    app.kubernetes.io/part-of: supermart
