@@ -231,14 +231,14 @@ Semua akun pra-konfigurasi dalam `seed.sql` menggunakan kata sandi yang sama: **
 
 | Peran (Role) | Alamat Email | Kata Sandi | Portal Akses & Alur Uji Coba |
 |---|---|---|---|
-| **Super Admin** | `admin@nusantara-supermart.co.id` | `password123` | Dashboard Admin, Verifikasi KYC, Kelola Pengguna, Katalog, Voucher Promosi. |
-| **Staf Gudang Jakarta** | `budi.gudang@nusantara-supermart.co.id` | `password123` | Pantau Stok Jakarta Hub, Lakukan Penyesuaian Stok, Mutasi Barang, Terima GRN. |
-| **Staf Gudang Surabaya** | `eko.gudang@nusantara-supermart.co.id` | `password123` | Pantau Stok Surabaya Hub, Mutasi Barang ke Jakarta/Bali, Terima Pasokan GRN. |
-| **Kurir Jakarta** | `kurir.jkt@nusantara-supermart.co.id` | `password123` | Antrean Kiriman Jakarta, Ubah ke In-Transit, Konfirmasi POD dengan Foto. |
-| **Kurir Surabaya** | `kurir.sby@nusantara-supermart.co.id` | `password123` | Antrean Kiriman Surabaya, Ubah ke In-Transit, Konfirmasi POD dengan Foto. |
-| **Agen CS** | `siti.cs@nusantara-supermart.co.id` | `password123` | Antrean Tiket Bantuan, Ambil Tiket (*Assign*), Kirim Balasan Pesan ke Pelanggan. |
-| **Pelanggan (Siti)** | `siti.aminah@gmail.com` | `password123` | Belanja Katalog, Masukkan Keranjang, Checkout Alamat, Bayar Tagihan, Dompet. |
-| **Pelanggan (Budi)** | `budi.santoso@yahoo.com` | `password123` | Belanja Katalog, Masukkan Voucher Promo, Buat Pesanan, Ajukan Tiket Bantuan CS. |
+| **Super Admin** | `admin@nusantara.co.id` | `password123` | Dashboard Admin, Verifikasi KYC, Kelola Pengguna, Katalog, Voucher Promosi. |
+| **Staf Gudang Jakarta** | `gudang.jakarta@nusantara.co.id` | `password123` | Pantau Stok, Penyesuaian Stok, Mutasi Barang, Terima GRN. |
+| **Staf Gudang Denpasar** | `gudang.denpasar@nusantara.co.id` | `password123` | Pantau Stok, Mutasi Barang, Terima Pasokan GRN. |
+| **Kurir** | `kurir.anto@nusantara.co.id` | `password123` | Antrean Kiriman, Ubah ke In-Transit, Konfirmasi POD. |
+| **Agen CS** | `cs.agent@nusantara.co.id` | `password123` | Antrean Tiket Bantuan, Ambil Tiket, Balas Pelanggan. |
+| **Pelanggan (Budi)** | `budi.santoso@gmail.com` | `password123` | Belanja Katalog, Keranjang, Checkout, Buat Pesanan. |
+| **Pelanggan (Wayan)** | `wayan.putra@gmail.com` | `password123` | Belanja Katalog, Keranjang, Checkout, Buat Pesanan. |
+| **Pelanggan (Dewi)** | `dewi.lestari@yahoo.com` | `password123` | Belanja Katalog, Keranjang, Checkout, Buat Pesanan. |
 
 > 💡 **Fitur Praktis**: Halaman login (`/auth/login`) dilengkapi tombol **1-Click Test Login** untuk setiap akun di atas sehingga Anda tidak perlu mengetikkan email dan password berulang kali.
 
