@@ -641,6 +641,30 @@
           ]
         }
       ]
+    },
+    {
+      "endpoint": "/api/v1/catalog/products/{id}",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_query_strings": [
+        "warehouse_id"
+      ],
+      "input_headers": [
+        "Content-Type",
+        "traceparent",
+        "tracestate",
+        "baggage"
+      ],
+      "backend": [
+        {
+          "url_pattern": "/products/{id}",
+          "method": "GET",
+          "encoding": "no-op",
+          "host": [
+            "http://catalog-service:8080"
+          ]
+        }
+      ]
     }
   ]
 }

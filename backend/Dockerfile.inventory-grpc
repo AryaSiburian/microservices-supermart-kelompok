@@ -12,5 +12,5 @@ RUN apk --no-cache add ca-certificates tzdata \
 COPY --from=builder /inventory-server /usr/local/bin/inventory-server
 COPY --from=builder /grpc-probe /usr/local/bin/grpc-probe
 USER app
-EXPOSE 50051 8081
+EXPOSE 50051 8081 9091
 ENTRYPOINT ["/usr/local/bin/inventory-server"]

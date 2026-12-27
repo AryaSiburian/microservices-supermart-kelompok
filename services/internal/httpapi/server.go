@@ -7,11 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os/signal"
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/nusantara-supermart/gateway-services/internal/obs"
 )
 
 func JSON(w http.ResponseWriter, status int, value any) {
@@ -52,6 +55,93 @@ func Serve(db *sql.DB, mux *http.ServeMux) {
 	}()
 	log.Printf("HTTP service listening on :8080")
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+// ObservedOptions configures ServeObserved for services with OpenTelemetry tracing,
+// JSON slog logging, and a dedicated internal Prometheus /metrics port.
+type ObservedOptions struct {
+	Addr        string
+	MetricsAddr string
+	Metrics     *obs.Metrics
+	Logger      *slog.Logger
+	OnShutdown  func(context.Context)
+}
+
+func ServeObserved(db *sql.DB, mux *http.ServeMux, opts ObservedOptions) {
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+		defer cancel()
+		if err := db.PingContext(ctx); err != nil {
+			JSON(w, 503, map[string]string{"status": "unhealthy"})
+			return
+		}
+		JSON(w, 200, map[string]string{"status": "ok"})
+	})
+
+	addr := opts.Addr
+	if addr == "" {
+		addr = ":8080"
+	}
+	metricsAddr := opts.MetricsAddr
+	if metricsAddr == "" {
+		metricsAddr = ":9091"
+	}
+
+	// Keep legacy Observe counter on :8080/metrics for existing gateway rate-limit tests,
+	// while Prometheus RED metrics are served exclusively on the separate internal port.
+	handler := Observe(obs.WrapHTTP(mux, opts.Metrics, opts.Logger))
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 3 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
+
+	metricsMux := http.NewServeMux()
+	metricsMux.Handle("GET /metrics", opts.Metrics.Handler())
+	metricsServer := &http.Server{
+		Addr:              metricsAddr,
+		Handler:           metricsMux,
+		ReadHeaderTimeout: 3 * time.Second,
+		WriteTimeout:      5 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		if opts.Logger != nil {
+			opts.Logger.Info("internal prometheus metrics server listening", slog.String("addr", metricsAddr))
+		}
+		if err := metricsServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			if opts.Logger != nil {
+				opts.Logger.Error("metrics server failed", slog.Any("error", err))
+			}
+		}
+	}()
+
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdownCtx)
+		_ = metricsServer.Shutdown(shutdownCtx)
+		if opts.OnShutdown != nil {
+			opts.OnShutdown(shutdownCtx)
+		}
+	}()
+
+	if opts.Logger != nil {
+		opts.Logger.Info("HTTP service listening", slog.String("addr", addr))
+	}
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if opts.Logger != nil {
+			opts.Logger.Error("HTTP server failed", slog.Any("error", err))
+		}
 		log.Fatal(err)
 	}
 }
