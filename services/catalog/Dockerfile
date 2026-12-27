@@ -9,5 +9,5 @@ FROM alpine:3.23
 RUN addgroup -S app && adduser -S -G app app
 COPY --from=build /service /usr/local/bin/service
 USER app
-EXPOSE 8080
+EXPOSE 8080 9091
 ENTRYPOINT ["/usr/local/bin/service"]

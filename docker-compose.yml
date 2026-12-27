@@ -21,6 +21,7 @@ services:
       - "./gateway/symmetric-key.json:/etc/krakend/symmetric-key.json:ro"
     depends_on:
       catalog-service: {condition: service_healthy}
+      inventory-service: {condition: service_healthy}
       order-service: {condition: service_healthy}
       logistics-service: {condition: service_healthy}
     healthcheck:
@@ -34,17 +35,51 @@ services:
     build:
       context: ./services
       dockerfile: catalog/Dockerfile
-    environment: &mysql-client
-      MYSQL_HOST: mysql
-      MYSQL_PORT: 3306
-      MYSQL_DATABASE: nusantara_db
-      MYSQL_USER: nusantara_user
-      MYSQL_PASSWORD: nusantara_secret
-    expose: ["8080"]
+    environment:
+      <<: &mysql-client
+        MYSQL_HOST: mysql
+        MYSQL_PORT: 3306
+        MYSQL_DATABASE: nusantara_db
+        MYSQL_USER: nusantara_user
+        MYSQL_PASSWORD: nusantara_secret
+      OTEL_SERVICE_NAME: catalog-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
+      METRICS_ADDR: ":9091"
+      INVENTORY_TRANSPORT: ${INVENTORY_TRANSPORT:-grpc}
+      INVENTORY_GRPC_ADDR: inventory-service:50051
+      INVENTORY_REST_URL: http://inventory-service:8081
+      DEFAULT_WAREHOUSE_ID: w0000001-0000-0000-0000-000000000001
+    expose: ["8080", "9091"]
     depends_on:
       mysql: {condition: service_healthy}
+      inventory-service: {condition: service_healthy}
+      jaeger: {condition: service_started}
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
+
+  inventory-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.inventory-grpc
+    environment:
+      <<: *mysql-client
+      INVENTORY_GRPC_ADDR: "0.0.0.0:50051"
+      INVENTORY_REST_ADDR: "0.0.0.0:8081"
+      METRICS_ADDR: "0.0.0.0:9091"
+      OTEL_SERVICE_NAME: inventory-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
+      SIMULATE_DELAY_MS: ${SIMULATE_DELAY_MS:-0}
+      SIMULATE_ERROR: ${SIMULATE_ERROR:-false}
+    expose: ["50051", "8081", "9091"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      jaeger: {condition: service_started}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8081/health"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -112,6 +147,59 @@ services:
       start_period: 15s
     networks: [supermart-net]
 
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    expose: ["4317", "4318", "14269"]
+    networks: [supermart-net]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - "./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+      - prometheus_data:/prometheus
+    depends_on:
+      catalog-service: {condition: service_healthy}
+      inventory-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9090/-/healthy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [supermart-net]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - "./observability/grafana/provisioning:/etc/grafana/provisioning:ro"
+      - "./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro"
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      prometheus: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [supermart-net]
+
   # Monolit dan frontend tetap tersedia sebagai profil opsional.
   backend:
     profiles: [legacy]
@@ -140,3 +228,5 @@ networks:
     driver: bridge
 volumes:
   mysql_data:
+  prometheus_data:
+  grafana_data:

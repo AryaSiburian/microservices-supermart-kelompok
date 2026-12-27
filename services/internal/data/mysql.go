@@ -10,7 +10,13 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	otelcodes "go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
+
+var dbTracer = otel.Tracer("github.com/nusantara-supermart/gateway-services/internal/data")
 
 func Open() (*sql.DB, error) {
 	cfg := mysql.NewConfig()
@@ -77,25 +83,55 @@ type Order struct {
 }
 
 func ProductByID(ctx context.Context, db *sql.DB, id string) (Product, error) {
+	ctx, span := dbTracer.Start(ctx, "catalog.db.get_product",
+		trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(
+			attribute.String("db.system", "mysql"),
+			attribute.String("db.operation", "SELECT"),
+			attribute.String("db.sql.table", "products"),
+			attribute.String("product.id", id),
+		),
+	)
+	defer span.End()
+
 	var p Product
 	var price string
 	err := db.QueryRowContext(ctx, `SELECT id,sku,title,COALESCE(description,''),base_price
 		FROM products WHERE id=? AND is_published=1`, id).Scan(&p.ID, &p.SKU, &p.Title, &p.Description, &price)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
+		return p, err
+	}
 	p.BasePrice = json.Number(price)
-	return p, err
+	return p, nil
 }
 
 // This read adapter uses the existing shared legacy schema. It follows the
 // actual order_items relationship, never assuming order_id equals product_id.
 func ProductsByOrder(ctx context.Context, db *sql.DB, id string) ([]OrderProduct, error) {
+	ctx, span := dbTracer.Start(ctx, "catalog.db.get_order_products",
+		trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(
+			attribute.String("db.system", "mysql"),
+			attribute.String("db.operation", "SELECT"),
+			attribute.String("db.sql.table", "order_items"),
+		),
+	)
+	defer span.End()
+
 	var exists int
 	if err := db.QueryRowContext(ctx, "SELECT 1 FROM orders WHERE id=?", id).Scan(&exists); err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
 		return nil, err
 	}
 	rows, err := db.QueryContext(ctx, `SELECT p.id,p.sku,p.title,COALESCE(p.description,''),
 		p.base_price,oi.quantity,oi.unit_price FROM order_items oi
 		JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? ORDER BY oi.id`, id)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
 		return nil, err
 	}
 	defer rows.Close()
@@ -104,12 +140,19 @@ func ProductsByOrder(ctx context.Context, db *sql.DB, id string) ([]OrderProduct
 		var p OrderProduct
 		var price, unit string
 		if err = rows.Scan(&p.ID, &p.SKU, &p.Title, &p.Description, &price, &p.Quantity, &unit); err != nil {
+			span.RecordError(err)
+			span.SetStatus(otelcodes.Error, err.Error())
 			return nil, err
 		}
 		p.BasePrice, p.UnitPrice = json.Number(price), json.Number(unit)
 		products = append(products, p)
 	}
-	return products, rows.Err()
+	if err = rows.Err(); err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
+		return nil, err
+	}
+	return products, nil
 }
 
 func OrderByID(ctx context.Context, db *sql.DB, id string) (Order, error) {

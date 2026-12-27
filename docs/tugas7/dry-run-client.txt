@@ -1,0 +1,71 @@
+# Dijalankan: 2026-12-20T15:36:33+08:00 | context: minikube
+$ kubectl version
+Client Version: v1.38.0
+Kustomize Version: v5.8.3
+Server Version: v1.37.0
+$ kubectl apply --dry-run=client -f k8s/
+namespace/supermart-k8s created (dry run)
+configmap/supermart-config created (dry run)
+secret/supermart-secret created (dry run)
+secret/isolated-db-secret created (dry run)
+configmap/krakend-config created (dry run)
+secret/gateway-jwk created (dry run)
+configmap/mysql-initdb created (dry run)
+configmap/order-db-initdb created (dry run)
+persistentvolumeclaim/mysql-db-pvc created (dry run)
+persistentvolumeclaim/rabbitmq-pvc created (dry run)
+persistentvolumeclaim/identity-db-pvc created (dry run)
+persistentvolumeclaim/catalog-db-pvc created (dry run)
+persistentvolumeclaim/order-db-pvc created (dry run)
+persistentvolumeclaim/inventory-db-pvc created (dry run)
+deployment.apps/mysql created (dry run)
+service/mysql-svc created (dry run)
+deployment.apps/rabbitmq created (dry run)
+service/rabbitmq-svc created (dry run)
+deployment.apps/identity-db created (dry run)
+service/identity-db-svc created (dry run)
+deployment.apps/catalog-db created (dry run)
+service/catalog-db-svc created (dry run)
+deployment.apps/order-db created (dry run)
+service/order-db-svc created (dry run)
+deployment.apps/inventory-db created (dry run)
+service/inventory-db-svc created (dry run)
+deployment.apps/backend created (dry run)
+service/backend created (dry run)
+deployment.apps/catalog-service created (dry run)
+service/catalog-svc created (dry run)
+deployment.apps/order-service created (dry run)
+service/order-svc created (dry run)
+deployment.apps/logistics-service created (dry run)
+service/logistics-svc created (dry run)
+deployment.apps/api-gateway created (dry run)
+service/gateway-svc created (dry run)
+ingress.networking.k8s.io/supermart-ingress created (dry run)
+exit=0
+$ kubectl get nodes -o wide
+NAME       STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                             CONTAINER-RUNTIME
+minikube   Ready    control-plane   27h   v1.37.0   192.168.49.2   <none>        Debian GNU/Linux 12 (bookworm)   6.6.87.2-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+$ kubectl get storageclass
+NAME                 PROVISIONER                RECLAIMPOLICY   VOLUMEBINDINGMODE   ALLOWVOLUMEEXPANSION   AGE
+standard (default)   k8s.io/minikube-hostpath   Delete          Immediate           false                  27h
+$ kubectl get ingressclass
+NAME              CONTROLLER             PARAMETERS   AGE
+nginx (default)   k8s.io/ingress-nginx   <none>       27h
+$ kubectl get pods -n ingress-nginx
+NAME                                       READY   STATUS      RESTARTS      AGE
+ingress-nginx-admission-create-9zt25       0/1     Completed   0             27h
+ingress-nginx-admission-patch-m8m9l        0/1     Completed   1 (27h ago)   27h
+ingress-nginx-controller-d7cd8c989-27d66   1/1     Running     0             27h
+$ kubectl get ns supermart-k8s
+Error from server (NotFound): namespaces "supermart-k8s" not found
+$ minikube addons list | grep -E "ingress|storage"
+│ [32mdefault-storageclass[0m        │ [32mminikube[0m │ [32menabled ✅[0m │ [32mKubernetes[0m                             │
+│ [32mingress[0m                     │ [32mminikube[0m │ [32menabled ✅[0m │ [32mKubernetes[0m                             │
+│ ingress-dns                 │ minikube │ disabled   │ minikube                               │
+│ [32mstorage-provisioner[0m         │ [32mminikube[0m │ [32menabled ✅[0m │ [32mminikube[0m                               │
+│ storage-provisioner-rancher │ minikube │ disabled   │ 3rd party (Rancher)                    │
+$ minikube image ls | grep -E "supermart|krakend|mysql|rabbitmq|postgres"
+docker.io/library/postgres:16-alpine
+$ docker images | grep supermart
+microservices-supermart-kelompok-backend:latest                                                       56c56c91d8ab       28.8MB         8.31MB   U    
+microservices-supermart-kelompok-frontend:latest                                                      f38415cc498f       94.5MB         26.5MB   U    

@@ -1,0 +1,63 @@
+# Monolit backend (Fiber, :3000). Di docker-compose.yml berada di profil "legacy",
+# tetapi gateway/krakend.json mengarahkan SELURUH endpoint ke http://backend:3000
+# (login JWT, produk, order, agregasi). Karena itu di kluster backend menjadi
+# beban kerja utama. Nama Service sengaja "backend" agar krakend.json tidak diubah.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: supermart-k8s
+  labels: {app: backend, tier: app, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: backend}
+  template:
+    metadata:
+      labels: {app: backend, tier: app}
+    spec:
+      containers:
+        - name: backend
+          image: supermart-backend:latest
+          imagePullPolicy: Never          # image dimuat via "minikube image load"
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef: {name: supermart-config}
+          env:
+            - name: MYSQL_USER
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_USER}}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_PASSWORD}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: JWT_SECRET}}
+          # /api/v1/health selalu 200 (status DB ada di body), aman dipakai sebagai probe.
+          readinessProbe:
+            httpGet: {path: /api/v1/health, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/v1/health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: supermart-k8s
+  labels: {app: backend, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: backend}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

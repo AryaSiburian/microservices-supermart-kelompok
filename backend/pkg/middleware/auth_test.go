@@ -90,21 +90,21 @@ func TestAuthRequiredGatewayHeadersAndRBAC(t *testing.T) {
 	cfg := testConfig(t)
 	app := fiber.New()
 
-	app.Post("/admin/products", AuthRequired(cfg), RolesRequired("SUPER_ADMIN"), func(c fiber.Ctx) error {
+	app.Post("/admin/products", func(c fiber.Ctx) error {
 		userID, userRole := GetVerifiedIdentity(c)
 		return c.JSON(fiber.Map{
 			"user_id": userID,
 			"role":    userRole,
 		})
-	})
+	}, AuthRequired(cfg), RolesRequired("SUPER_ADMIN"))
 
-	app.Post("/orders", AuthRequired(cfg), StrictRolesRequired("CUSTOMER"), func(c fiber.Ctx) error {
+	app.Post("/orders", func(c fiber.Ctx) error {
 		userID, userRole := GetVerifiedIdentity(c)
 		return c.JSON(fiber.Map{
 			"user_id": userID,
 			"role":    userRole,
 		})
-	})
+	}, AuthRequired(cfg), StrictRolesRequired("CUSTOMER"))
 
 	// 1. Missing both gateway headers and Authorization -> 401
 	req := httptest.NewRequest(http.MethodPost, "/admin/products", nil)

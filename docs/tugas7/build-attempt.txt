@@ -1,0 +1,12 @@
+# Dijalankan: 2026-12-20T15:38:56+08:00
+$ bash k8s/scripts/build-and-load.sh
+...
+ => [builder 5/7] RUN go mod download                                    106.0s
+ => [builder 6/7] COPY . .                                                 0.3s
+ => ERROR [builder 7/7] RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o supermart-backend .   18.4s
+------
+ > [builder 7/7] RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o supermart-backend .:
+17.14 # github.com/nusantara-supermart/backend/internal/logistics
+17.14 internal/logistics/service.go:84:28: method logisticsService.GetOrderOwnerID already declared at internal/logistics/service.go:67:28
+------
+ERROR: failed to build: failed to solve: process "/bin/sh -c CGO_ENABLED=0 GOOS=linux go build -ldflags=\"-w -s\" -o supermart-backend ." did not complete successfully: exit code: 1

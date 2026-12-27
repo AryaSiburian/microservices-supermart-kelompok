@@ -1,0 +1,229 @@
+# Basis data terisolasi per layanan (Tugas 1) — padanan deployment/docker/docker-compose.yml.
+# Port host (5431/5432/5434/3308) di Compose TIDAK diterjemahkan: keempat DB hanya
+# dapat dijangkau lewat ClusterIP Service di dalam namespace.
+# ---------------------------------------------------------------- identity-db
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-db
+  namespace: supermart-k8s
+  labels: {app: identity-db, tier: database, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: identity-db}
+  template:
+    metadata:
+      labels: {app: identity-db, tier: database}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{name: postgres, containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: identity_service_db}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: IDENTITY_DB_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: IDENTITY_DB_PASSWORD}}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: identity-db-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-db-svc
+  namespace: supermart-k8s
+  labels: {app: identity-db, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: identity-db}
+  ports: [{name: postgres, port: 5432, targetPort: postgres}]
+---
+# ---------------------------------------------------------------- catalog-db
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-db
+  namespace: supermart-k8s
+  labels: {app: catalog-db, tier: database, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: catalog-db}
+  template:
+    metadata:
+      labels: {app: catalog-db, tier: database}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{name: postgres, containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: catalog_service_db}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: CATALOG_DB_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: CATALOG_DB_PASSWORD}}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: catalog-db-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-db-svc
+  namespace: supermart-k8s
+  labels: {app: catalog-db, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: catalog-db}
+  ports: [{name: postgres, port: 5432, targetPort: postgres}]
+---
+# ---------------------------------------------------------------- order-db
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-db
+  namespace: supermart-k8s
+  labels: {app: order-db, tier: database, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: order-db}
+  template:
+    metadata:
+      labels: {app: order-db, tier: database}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{name: postgres, containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: order_service_db}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: ORDER_DB_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: ORDER_DB_PASSWORD}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: order-db-pvc}
+        - name: initdb
+          configMap: {name: order-db-initdb}   # dari deployment/docker/init-scripts/order/init.sql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-db-svc
+  namespace: supermart-k8s
+  labels: {app: order-db, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: order-db}
+  ports: [{name: postgres, port: 5432, targetPort: postgres}]
+---
+# ---------------------------------------------------------------- inventory-db
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-db
+  namespace: supermart-k8s
+  labels: {app: inventory-db, tier: database, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: inventory-db}
+  template:
+    metadata:
+      labels: {app: inventory-db, tier: database}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: mysql, containerPort: 3306}]
+          env:
+            - {name: MYSQL_DATABASE, value: inventory_service_db}
+            - name: MYSQL_USER
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: INVENTORY_DB_USER}}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: INVENTORY_DB_PASSWORD}}
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: isolated-db-secret, key: INVENTORY_DB_ROOT_PASSWORD}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql, subPath: mysql}
+          startupProbe:
+            exec: {command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec: {command: ["sh", "-c", "mysql -h 127.0.0.1 -u\"$MYSQL_USER\" -p\"$MYSQL_PASSWORD\" -e 'SELECT 1' \"$MYSQL_DATABASE\""]}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: {command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {memory: 768Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: inventory-db-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-db-svc
+  namespace: supermart-k8s
+  labels: {app: inventory-db, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: inventory-db}
+  ports: [{name: mysql, port: 3306, targetPort: mysql}]

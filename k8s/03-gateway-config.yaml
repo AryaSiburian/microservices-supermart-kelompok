@@ -1,0 +1,663 @@
+# DIBUAT OTOMATIS oleh k8s/scripts/generate-config.sh dari gateway/krakend.json
+# dan gateway/symmetric-key.json. Jangan diedit manual.
+apiVersion: v1
+data:
+  krakend.json: |
+    {
+      "$schema": "https://www.krakend.io/schema/v2.6/krakend.json",
+      "version": 3,
+      "name": "SuperMart API Gateway",
+      "port": 8080,
+      "timeout": "3000ms",
+      "cache_ttl": "0s",
+      "extra_config": {
+        "security/cors": {
+          "allow_origins": [
+            "http://localhost:4200",
+            "http://127.0.0.1:4200"
+          ],
+          "allow_methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+          ],
+          "allow_headers": [
+            "Origin",
+            "Authorization",
+            "Content-Type",
+            "Accept"
+          ],
+          "expose_headers": [
+            "Content-Length",
+            "Retry-After",
+            "X-Krakend-Completed"
+          ],
+          "max_age": "12h"
+        }
+      },
+      "endpoints": [
+        {
+          "endpoint": "/api/v1/health",
+          "method": "GET",
+          "output_encoding": "json",
+          "backend": [
+            {
+              "url_pattern": "/api/v1/health",
+              "method": "GET",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/auth/login",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "input_headers": [
+            "Content-Type"
+          ],
+          "backend": [
+            {
+              "url_pattern": "/api/v1/auth/login",
+              "method": "POST",
+              "encoding": "no-op",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/auth/register",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "input_headers": [
+            "Content-Type"
+          ],
+          "backend": [
+            {
+              "url_pattern": "/api/v1/auth/register",
+              "method": "POST",
+              "encoding": "no-op",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/auth/me",
+          "method": "GET",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/auth/me",
+              "method": "GET",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/products",
+          "method": "GET",
+          "output_encoding": "json",
+          "input_query_strings": [
+            "*"
+          ],
+          "input_headers": [
+            "Content-Type"
+          ],
+          "extra_config": {
+            "qos/ratelimit/router": {
+              "max_rate": 20,
+              "capacity": 20,
+              "client_max_rate": 5,
+              "client_capacity": 5,
+              "every": "1m",
+              "strategy": "ip"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products",
+              "method": "GET",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/products/{id}",
+          "method": "GET",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type"
+          ],
+          "extra_config": {
+            "qos/ratelimit/router": {
+              "max_rate": 20,
+              "capacity": 20,
+              "client_max_rate": 5,
+              "client_capacity": 5,
+              "every": "1m",
+              "strategy": "ip"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products/{id}",
+              "method": "GET",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/products",
+          "method": "POST",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "roles_key": "roles",
+              "roles": [
+                "admin",
+                "SUPER_ADMIN"
+              ],
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products",
+              "method": "POST",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/products/{id}",
+          "method": "DELETE",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "roles_key": "roles",
+              "roles": [
+                "admin",
+                "SUPER_ADMIN"
+              ],
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products/{id}",
+              "method": "DELETE",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/admin/products",
+          "method": "POST",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "roles_key": "roles",
+              "roles": [
+                "admin",
+                "SUPER_ADMIN"
+              ],
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products",
+              "method": "POST",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/admin/products/{id}",
+          "method": "PUT",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "roles_key": "roles",
+              "roles": [
+                "admin",
+                "SUPER_ADMIN"
+              ],
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products/{id}",
+              "method": "PUT",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/admin/products/{id}",
+          "method": "DELETE",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "roles_key": "roles",
+              "roles": [
+                "admin",
+                "SUPER_ADMIN"
+              ],
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/catalog/products/{id}",
+              "method": "DELETE",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/orders",
+          "method": "GET",
+          "output_encoding": "json",
+          "input_query_strings": [
+            "status_id"
+          ],
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/orders/",
+              "method": "GET",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/orders",
+          "method": "POST",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/orders/checkout",
+              "method": "POST",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/orders/{id}",
+          "method": "GET",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/orders/{id}",
+              "method": "GET",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        },
+        {
+          "endpoint": "/api/v1/order-summary/{order_id}",
+          "method": "GET",
+          "output_encoding": "json",
+          "input_headers": [
+            "Content-Type",
+            "X-User-ID",
+            "X-User-Role"
+          ],
+          "extra_config": {
+            "auth/validator": {
+              "alg": "HS256",
+              "jwk_local_path": "/etc/krakend/symmetric-key.json",
+              "disable_jwk_security": true,
+              "propagate_claims": [
+                [
+                  "sub",
+                  "X-User-ID"
+                ],
+                [
+                  "role",
+                  "X-User-Role"
+                ]
+              ]
+            },
+            "qos/ratelimit/router": {
+              "max_rate": 50,
+              "capacity": 50,
+              "client_max_rate": 10,
+              "client_capacity": 10,
+              "every": "1m",
+              "strategy": "header",
+              "key": "X-User-ID"
+            }
+          },
+          "backend": [
+            {
+              "url_pattern": "/api/v1/orders/{order_id}",
+              "method": "GET",
+              "group": "order_info",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            },
+            {
+              "url_pattern": "/api/v1/logistics/order/{order_id}",
+              "method": "GET",
+              "group": "delivery_info",
+              "encoding": "json",
+              "host": [
+                "http://backend:3000"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+kind: ConfigMap
+metadata:
+  name: krakend-config
+  namespace: supermart-k8s
+---
+apiVersion: v1
+data:
+  symmetric-key.json: ewogICJrZXlzIjogWwogICAgewogICAgICAia3R5IjogIm9jdCIsCiAgICAgICJhbGciOiAiSFMyNTYiLAogICAgICAia2lkIjogInN1cGVybWFydC1oczI1NiIsCiAgICAgICJrIjogImMzVndaWEp0WVhKMExYTmxZM0psZEMxclpYa3RabTl5TFc1MWMyRnVkR0Z5WVMxamIzVnljMlV0TWpBeU5nIgogICAgfSwKICAgIHsKICAgICAgImt0eSI6ICJvY3QiLAogICAgICAiYWxnIjogIkhTMjU2IiwKICAgICAgImtpZCI6ICIiLAogICAgICAiayI6ICJjM1Z3WlhKdFlYSjBMWE5sWTNKbGRDMXJaWGt0Wm05eUxXNTFjMkZ1ZEdGeVlTMWpiM1Z5YzJVdE1qQXlOZyIKICAgIH0KICBdCn0K
+kind: Secret
+metadata:
+  name: gateway-jwk
+  namespace: supermart-k8s

@@ -1,0 +1,66 @@
+# Logistics service (Go, multi-stage image dari services/logistics/Dockerfile, :8080).
+# Padanan service "logistics-service" di docker-compose.yml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logistics-service
+  namespace: supermart-k8s
+  labels: {app: logistics-service, tier: app, app.kubernetes.io/part-of: supermart}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: logistics-service}
+  template:
+    metadata:
+      labels: {app: logistics-service, tier: app}
+    spec:
+      containers:
+        - name: logistics-service
+          image: supermart-logistics:latest
+          imagePullPolicy: Never          # image dimuat via "minikube image load"
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MYSQL_HOST
+              valueFrom: {configMapKeyRef: {name: supermart-config, key: MYSQL_HOST}}
+            - name: MYSQL_PORT
+              valueFrom: {configMapKeyRef: {name: supermart-config, key: MYSQL_PORT}}
+            - name: MYSQL_DATABASE
+              valueFrom: {configMapKeyRef: {name: supermart-config, key: MYSQL_DATABASE}}
+            - name: MYSQL_USER
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_USER}}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: supermart-secret, key: MYSQL_PASSWORD}}
+          # /healthz melakukan ping ke MySQL -> cocok untuk readiness (Pod dikeluarkan
+          # dari endpoint Service bila DB putus). Liveness cukup cek port agar gangguan
+          # DB tidak memicu restart berantai seluruh Pod aplikasi.
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            tcpSocket: {port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logistics-svc
+  namespace: supermart-k8s
+  labels: {app: logistics-service, app.kubernetes.io/part-of: supermart}
+spec:
+  type: ClusterIP
+  selector: {app: logistics-service}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
