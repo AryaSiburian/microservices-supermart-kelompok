@@ -40,7 +40,8 @@ function Invoke-Catalog([string]$Label, [string]$Path, [string]$Expect) {
     $r = curl.exe -s --max-time 8 -o $TmpFile -w '%{http_code} %{time_total}' "$Base$Path"
     $code, $time = "$r" -split ' '
     $body = ''
-    if (Test-Path $TmpFile) { $body = (Get-Content $TmpFile -Raw) -replace "`r?`n", '' ; Remove-Item $TmpFile }
+    if (Test-Path $TmpFile) { $body = ([string](Get-Content $TmpFile -Raw)) -replace "`r?`n", ''; Remove-Item $TmpFile }
+    if (-not $body) { $body = '(body kosong)' }
     if ($body.Length -gt 110) { $body = $body.Substring(0, 110) + '...' }
     $ok = ($code -eq $Expect)
     $color = if ($ok) { 'Green' } else { 'Red' }
@@ -99,6 +100,18 @@ function Show-Trace([string]$Label, $Info) {
 # ---------------------------------------------------------------- 0
 Step '0. Status stack'
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+
+# Pemanasan: request pertama setelah stack (re)start bisa >3 s karena koneksi gRPC dan MySQL
+# baru dibuka, sehingga KrakenD membalas 500. Ulangi sampai 200 agar tidak dihitung sebagai gagal.
+Write-Host '>> Pemanasan koneksi catalog -> inventory...'
+$warm = $false
+foreach ($i in 1..10) {
+    $code = curl.exe -s --max-time 8 -o NUL -w '%{http_code}' "$Base$PathOk"
+    Write-Host "   percobaan $i -> HTTP $code"
+    if ($code -eq '200') { $warm = $true; break }
+    Start-Sleep -Seconds 2
+}
+if (-not $warm) { Write-Host '   PERINGATAN: layanan belum merespons 200 setelah 10 percobaan' -ForegroundColor Yellow }
 
 # ---------------------------------------------------------------- 1
 Step '1. Skenario NORMAL (catalog-service -> inventory-service via gRPC)'
